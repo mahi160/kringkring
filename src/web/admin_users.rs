@@ -33,6 +33,23 @@ struct UsersPage {
     locations: Vec<crate::catalog::Entry>,
 }
 
+impl UsersPage {
+    fn active(&self) -> usize {
+        self.users.iter().filter(|user| user.active).count()
+    }
+
+    fn locked(&self) -> usize {
+        self.users
+            .iter()
+            .filter(|user| user.active && user.locked)
+            .count()
+    }
+
+    fn inactive(&self) -> usize {
+        self.users.len() - self.active()
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Decision {

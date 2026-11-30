@@ -43,6 +43,7 @@
 .counter-edit summary { padding-inline-start: .85rem; }
 .counter-edit-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 0 .75rem; padding: .25rem .85rem; border-block-start: 1px solid var(--edge); }
 .counter-edit-items label, .counter-checkbox, .counter-switch { display: flex; align-items: center; gap: .55rem; min-height: var(--tap); overflow-wrap: anywhere; cursor: pointer; }
+.counter-jump { position: fixed; z-index: 3; inset-inline: var(--gutter); inset-block-end: calc(1rem + env(safe-area-inset-bottom)); min-height: 3.5rem; box-shadow: var(--lift); font-size: 1.125rem; }
 .counter-menu-error:empty { display: none; }
 .counter-menu-error { color: var(--danger); margin-block-start: .5rem; }
 .counter-workspace[data-enhanced] .counter-single { display: none; }
@@ -65,6 +66,8 @@
   .counter-switch span { display: none; }
 }
 @media (min-width: 48rem) {
+  /* The basket sits beside the tiles here. */
+  .counter-jump { display: none; }
   .counter-workspace { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
   /* Wide screens: more, squarer tiles instead of two stretched columns. */
   .counter-page .counter-grid { grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }

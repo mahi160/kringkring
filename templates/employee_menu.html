@@ -54,6 +54,7 @@
     </details>
     <p class="counter-menu-error" data-menu-status role="status"></p>
   </section>
+  <a class="button counter-jump" href="#compose" data-basket-jump hidden>{{ t.your_order }} · <span data-basket-count></span></a>
 
   <div id="compose" class="counter-ticket" tabindex="-1">
     {% if let Some(message) = error %}<p class="admin-error" role="alert">{{ message }}</p>{% endif %}

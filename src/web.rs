@@ -62,6 +62,7 @@ fn assets<S: Clone + Send + Sync + 'static>(mut router: Router<S>) -> Router<S> 
         ("feedback.js", "text/javascript; charset=utf-8"),
         ("push.js", "text/javascript; charset=utf-8"),
         ("theme.js", "text/javascript; charset=utf-8"),
+        ("admin.js", "text/javascript; charset=utf-8"),
         ("metro.css", "text/css; charset=utf-8"),
         ("counter.css", "text/css; charset=utf-8"),
         ("counter.js", "text/javascript; charset=utf-8"),

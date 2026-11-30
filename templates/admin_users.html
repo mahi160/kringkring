@@ -1,111 +1,179 @@
 {% extends "base.html" %}
 {% import "user_fields.html" as fields %}
 {% block title %}{{ lang.catalog().users_title }} · {{ lang.brand() }}{% endblock %}
+{% block meta %}<script src="/assets/admin.js" defer></script>{% endblock %}
 {% block nav %}{% include "account_link.html" %}{% endblock %}
 {% block layout %}page admin{% endblock %}
 {% block return_page %}users{% endblock %}
 {% block content %}
 {% let t = lang.catalog() %}
-<div class="page-head">
-  <h1>{{ t.users_title }}</h1>
-  <p class="caption">{{ t.users_intro }}</p>
+<div class="admin-head">
+  <div class="page-head">
+    <h1>{{ t.users_title }}</h1>
+    <p class="caption">{{ t.users_intro }}</p>
+  </div>
+  <button class="button" type="button" command="show-modal" commandfor="add-user">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="/assets/icons.svg#plus"/></svg>
+    {{ t.add_user }}
+  </button>
 </div>
 
-<div class="user-workspace">
-  <details class="card add-user">
-    <summary id="add-user-title">{{ t.add_user }}</summary>
-    <form class="user-form" action="/admin/users" method="post" aria-labelledby="add-user-title">
-      {% call fields::profile(t, "create", "", false, false, false) %}{% endcall %}
-      {% call fields::pin(t, "create") %}{% endcall %}
-      <button type="submit" class="button">{{ t.add_user }}</button>
-    </form>
-  </details>
+<ul class="user-stats">
+  <li><span>{{ t.user_active }}</span><strong>{{ self.active() }}</strong></li>
+  <li{% if self.locked() > 0 %} class="user-stats--alert"{% endif %}><span>{{ t.user_locked }}</span><strong>{{ self.locked() }}</strong></li>
+  <li><span>{{ t.user_inactive }}</span><strong>{{ self.inactive() }}</strong></li>
+  <li{% if !signups.is_empty() %} class="user-stats--alert"{% endif %}><span>{{ t.signup_requests }}</span><strong>{{ signups.len() }}</strong></li>
+</ul>
 
-  {% if !signups.is_empty() %}
-  <section class="directory" aria-labelledby="signups-title">
-    <h2 id="signups-title" class="section-label">{{ t.signup_requests }}</h2>
+{% if !signups.is_empty() %}
+<section class="user-panel user-panel--signups" aria-labelledby="signups-title">
+  <div class="user-panel-head">
+    <h2 id="signups-title">{{ t.signup_requests }}</h2>
+    <span class="chip chip--waiting">{{ signups.len() }}</span>
+  </div>
+  <ul class="user-list">
     {% for signup in signups %}
-    <form class="control-row signup-row" action="/admin/signups/{{ signup.id }}" method="post" aria-label="{{ t.signup_requests }}: {{ signup.username }}">
-      <strong>{{ signup.username }}</strong>
-      <label class="visually-hidden" for="signup-role-{{ signup.id }}">{{ t.role }}</label>
-      <select id="signup-role-{{ signup.id }}" name="role">
-        <option value="employee" selected>{{ t.employee }}</option>
-        <option value="staff">{{ t.staff }}</option>
-      </select>
-      <button class="button" name="decision" value="accept" type="submit">{{ t.signup_accept }}</button>
-      <button class="button button--secondary" name="decision" value="reject" type="submit">{{ t.signup_reject }}</button>
-    </form>
+    <li class="user-item">
+      <span class="avatar" aria-hidden="true">{% if let Some(initial) = signup.username.chars().next() %}{{ initial }}{% endif %}</span>
+      <strong class="user-who">{{ signup.username }}</strong>
+      <form class="signup-decision" action="/admin/signups/{{ signup.id }}" method="post" aria-label="{{ t.signup_requests }}: {{ signup.username }}">
+        <label class="visually-hidden" for="signup-role-{{ signup.id }}">{{ t.role }}</label>
+        <select id="signup-role-{{ signup.id }}" name="role">
+          <option value="employee" selected>{{ t.employee }}</option>
+          <option value="staff">{{ t.staff }}</option>
+        </select>
+        <button class="button" name="decision" value="accept" type="submit">{{ t.signup_accept }}</button>
+        <button class="button button--secondary" name="decision" value="reject" type="submit">{{ t.signup_reject }}</button>
+      </form>
+    </li>
     {% endfor %}
-  </section>
-  {% endif %}
+  </ul>
+</section>
+{% endif %}
 
-  <section class="directory" aria-labelledby="directory-title">
-    <h2 id="directory-title" class="section-label">{{ t.user_directory }}</h2>
+<section class="user-panel" aria-labelledby="directory-title">
+  <div class="user-panel-head">
+    <h2 id="directory-title">{{ t.user_directory }}</h2>
+    <span class="chip">{{ users.len() }}</span>
+    <div class="user-search" data-user-search hidden>
+      <label class="visually-hidden" for="user-search">{{ t.user_search }}</label>
+      <input id="user-search" type="search" placeholder="{{ t.user_search }}" autocomplete="off" autocapitalize="none" spellcheck="false">
+    </div>
+  </div>
+  <ul class="user-list">
     {% for user in users %}
-      <details class="user-row">
-        <summary id="user-{{ user.id }}">
-          <strong>{{ user.profile.username }}</strong>
-          <span class="user-status">
-            {% if user.profile.role.code() == "staff" %}{{ t.staff }}{% else %}{{ t.employee }}{% endif %}
-            {% if user.profile.is_admin %}<span class="chip">{{ t.administrator }}</span>{% endif %}
-            {% if !user.active %}<span class="chip">{{ t.user_inactive }}</span>
-            {% else if user.locked %}<span class="chip chip--waiting">{{ t.user_locked }}</span>
-            {% else %}<span class="chip chip--ready">{{ t.user_active }}</span>{% endif %}
-          </span>
-        </summary>
-
-        {% if user.active %}
-        <div class="user-edit">
-          <h3 id="profile-{{ user.id }}">{{ t.edit_profile }}</h3>
-          <form class="user-form" action="/admin/users/{{ user.id }}/edit" method="post" aria-labelledby="user-{{ user.id }} profile-{{ user.id }}">
-            {% call fields::profile(t, user.id, user.profile.username, user.profile.role.code() == "staff", user.profile.language.code() == "en", user.profile.is_admin) %}{% endcall %}
-            {% if user.profile.role.code() == "employee" %}
-            <div class="field">
-              <label for="location-{{ user.id }}">{{ t.default_location }}</label>
-              <select id="location-{{ user.id }}" name="default_location">
-                <option value="0">{{ t.no_default_location }}</option>
-                {% for location in locations %}
-                {% let selected = user.has_default_location(location.id) %}
-                {% if location.fields.active || selected %}
-                <option value="{{ location.id }}"{% if selected %} selected{% endif %}>{{ location.name(lang) }}{% if !location.fields.active %} ({{ t.user_inactive }}){% endif %}</option>
-                {% endif %}
-                {% endfor %}
-              </select>
-            </div>
-            {% endif %}
-            <button class="button" type="submit">{{ t.save_changes }}</button>
-          </form>
-
-          <details class="account-access">
-            <summary>{{ t.account_access }}</summary>
-            <div class="user-form">
-              <form class="user-form" action="/admin/users/{{ user.id }}/action" method="post" aria-labelledby="user-{{ user.id }} reset-{{ user.id }}">
-                <h3 id="reset-{{ user.id }}">{{ t.reset_pin }}</h3>
-                {% call fields::pin(t, user.id) %}{% endcall %}
-                <p class="caption">{{ t.reset_notice }}</p>
-                <button class="button button--secondary" name="action" value="reset" type="submit">{{ t.reset_pin }}</button>
-              </form>
-              <form class="control-row" action="/admin/users/{{ user.id }}/action" method="post" aria-label="{{ t.account_access }}: {{ user.profile.username }}">
-                {% if user.locked %}
-                <button class="button button--secondary" name="action" value="unlock" type="submit">{{ t.unlock }}</button>
-                {% endif %}
-                <button class="button button--secondary" name="action" value="revoke" type="submit">{{ t.revoke_sessions }}</button>
-              </form>
-              <details class="deactivation">
-                <summary>{{ t.deactivate }}</summary>
-                <form class="user-form" action="/admin/users/{{ user.id }}/action" method="post" aria-label="{{ t.deactivate }}: {{ user.profile.username }}">
-                  <p>{{ t.deactivate_notice }}</p>
-                  <button class="button button--secondary" name="action" value="deactivate" type="submit">{{ t.deactivate }}</button>
-                </form>
-              </details>
-            </div>
-          </details>
-        </div>
-        {% endif %}
-      </details>
+    {% let staff = user.profile.role.code() == "staff" %}
+    <li class="user-item{% if !user.active %} user-item--inactive{% endif %}" data-user="{{ user.profile.username|lower }}">
+      <span class="avatar{% if staff %} avatar--staff{% endif %}" aria-hidden="true">{% if let Some(initial) = user.profile.username.chars().next() %}{{ initial }}{% endif %}</span>
+      <span class="user-who">
+        <strong id="user-{{ user.id }}">{{ user.profile.username }}</strong>
+        <span class="caption">{% if staff %}{{ t.staff }}{% else %}{{ t.employee }}{% endif %} · {% if user.profile.language.code() == "en" %}{{ t.english }}{% else %}{{ t.bengali }}{% endif %}</span>
+      </span>
+      <span class="user-chips">
+        {% if user.profile.is_admin %}<span class="chip">{{ t.administrator }}</span>{% endif %}
+        {% if !user.active %}<span class="chip">{{ t.user_inactive }}</span>
+        {% else if user.locked %}<span class="chip chip--waiting">{{ t.user_locked }}</span>
+        {% else %}<span class="chip chip--ready">{{ t.user_active }}</span>{% endif %}
+      </span>
+      {% if user.active %}
+      <button class="button button--secondary user-open" type="button" command="show-modal" commandfor="edit-{{ user.id }}" aria-describedby="user-{{ user.id }}">{{ t.edit }}</button>
+      {% endif %}
+    </li>
     {% else %}
-      <p>{{ t.user_empty }}</p>
+    <li class="caption user-empty">{{ t.user_empty }}</li>
     {% endfor %}
-  </section>
-</div>
+  </ul>
+  <p class="caption user-empty" data-user-empty hidden>{{ t.user_empty }}</p>
+</section>
+
+<dialog id="add-user" class="sheet sheet--wide" closedby="any" aria-labelledby="add-user-title">
+  <div class="sheet-head">
+    <h1 id="add-user-title">{{ t.add_user }}</h1>
+    {% call fields::close(t, "add-user") %}{% endcall %}
+  </div>
+  <form class="user-form sheet-body sheet-fields" action="/admin/users" method="post">
+    {% call fields::profile(t, "create", "", false, false, false) %}{% endcall %}
+    {% call fields::pin(t, "create") %}{% endcall %}
+    <div class="sheet-actions">
+      <button class="button button--secondary" type="button" command="close" commandfor="add-user">{{ t.cancel }}</button>
+      <button class="button" type="submit">{{ t.add_user }}</button>
+    </div>
+  </form>
+</dialog>
+
+{% for user in users %}
+{% if user.active %}
+<dialog id="edit-{{ user.id }}" class="sheet sheet--wide" closedby="any" aria-labelledby="edit-{{ user.id }}-title">
+  <div class="sheet-head">
+    <h1 id="edit-{{ user.id }}-title">{{ user.profile.username }}</h1>
+    {% call fields::close(t, format!("edit-{}", user.id)) %}{% endcall %}
+  </div>
+  <div class="sheet-body">
+    <form class="user-form sheet-fields" action="/admin/users/{{ user.id }}/edit" method="post" aria-label="{{ t.edit_profile }}">
+      {% call fields::profile(t, user.id, user.profile.username, user.profile.role.code() == "staff", user.profile.language.code() == "en", user.profile.is_admin) %}{% endcall %}
+      {% if user.profile.role.code() == "employee" %}
+      <div class="field">
+        <label for="location-{{ user.id }}">{{ t.default_location }}</label>
+        <select id="location-{{ user.id }}" name="default_location">
+          <option value="0">{{ t.no_default_location }}</option>
+          {% for location in locations %}
+          {% let selected = user.has_default_location(location.id) %}
+          {% if location.fields.active || selected %}
+          <option value="{{ location.id }}"{% if selected %} selected{% endif %}>{{ location.name(lang) }}{% if !location.fields.active %} ({{ t.user_inactive }}){% endif %}</option>
+          {% endif %}
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <div class="sheet-actions">
+        <button class="button" type="submit">{{ t.save_changes }}</button>
+      </div>
+    </form>
+
+    <section class="sheet-section" aria-labelledby="access-{{ user.id }}">
+      <h2 id="access-{{ user.id }}">{{ t.account_access }}</h2>
+      <form class="control-row" action="/admin/users/{{ user.id }}/action" method="post" aria-label="{{ t.account_access }}: {{ user.profile.username }}">
+        <button class="button button--secondary" type="button" command="show-modal" commandfor="reset-{{ user.id }}">{{ t.reset_pin }}</button>
+        {% if user.locked %}
+        <button class="button button--secondary" name="action" value="unlock" type="submit">{{ t.unlock }}</button>
+        {% endif %}
+        <button class="button button--secondary" name="action" value="revoke" type="submit">{{ t.revoke_sessions }}</button>
+      </form>
+    </section>
+
+    <section class="sheet-section">
+      <button class="button button--danger" type="button" command="show-modal" commandfor="deactivate-{{ user.id }}">{{ t.deactivate }}</button>
+    </section>
+  </div>
+</dialog>
+
+<dialog id="reset-{{ user.id }}" class="sheet sheet--small" closedby="any" aria-labelledby="reset-{{ user.id }}-title">
+  <div class="sheet-head">
+    <h1 id="reset-{{ user.id }}-title">{{ t.reset_pin }}: {{ user.profile.username }}</h1>
+    {% call fields::close(t, format!("reset-{}", user.id)) %}{% endcall %}
+  </div>
+  <form class="user-form sheet-body" action="/admin/users/{{ user.id }}/action" method="post">
+    {% call fields::pin(t, user.id) %}{% endcall %}
+    <p class="caption">{{ t.reset_notice }}</p>
+    <div class="sheet-actions">
+      <button class="button button--secondary" type="button" command="close" commandfor="reset-{{ user.id }}">{{ t.cancel }}</button>
+      <button class="button" name="action" value="reset" type="submit">{{ t.reset_pin }}</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="deactivate-{{ user.id }}" class="sheet sheet--small" closedby="any" aria-labelledby="deactivate-{{ user.id }}-title">
+  <div class="sheet-head">
+    <h1 id="deactivate-{{ user.id }}-title">{{ t.deactivate }}: {{ user.profile.username }}</h1>
+  </div>
+  <form class="user-form sheet-body" action="/admin/users/{{ user.id }}/action" method="post">
+    <p>{{ t.deactivate_notice }}</p>
+    <div class="sheet-actions">
+      <button class="button button--secondary" type="button" command="close" commandfor="deactivate-{{ user.id }}" autofocus>{{ t.cancel }}</button>
+      <button class="button button--danger-fill" name="action" value="deactivate" type="submit">{{ t.deactivate }}</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+{% endfor %}
 {% endblock %}

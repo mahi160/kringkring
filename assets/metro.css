@@ -91,6 +91,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; }
 a { color: inherit; }
+/* No double-tap zoom on controls, so quick repeated taps register as taps. */
+:is(a, button, summary, label, select) { touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--accent-line); outline-offset: 2px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .frame { width: min(100% - 2 * var(--gutter), 80rem); margin-inline: auto; }
@@ -117,7 +119,8 @@ a { color: inherit; }
   font-size: 1rem;
   font-weight: 600;
 }
-:is(.icon-button, .theme-toggle, .language-toggle):hover { background: var(--panel); }
+@media (hover: hover) { :is(.icon-button, .theme-toggle, .language-toggle):hover { background: var(--panel); } }
+:is(.icon-button, .theme-toggle, .language-toggle):active { background: var(--raised); }
 .theme-picker > .icon-button::after { display: none; }
 .theme-picker[open] > .icon-button { background: var(--raised); color: var(--accent-line); }
 .theme-picker-panel { display: grid; gap: .75rem; position: absolute; z-index: 5; inset-block-start: 100%; inset-inline-end: 0; width: min(13.5rem, 70vw); padding: 1rem; border: 1px solid var(--edge); border-block-start: .25rem solid var(--accent-line); border-radius: var(--radius-panel); background: var(--panel); box-shadow: var(--lift); }
@@ -167,9 +170,19 @@ h3 { font-size: 1.125rem; font-weight: 600; line-height: 1.3; }
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); border-color: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
 .button--secondary { border-width: 1px; padding-inline: 1.1875rem; background: var(--panel); border-color: var(--control-edge); color: var(--ink); }
-.button--secondary:hover:not(:disabled) { background: var(--panel); border-color: var(--ink); }
+/* Hover only where a pointer hovers; on touch it would stick after the tap. */
+@media (hover: hover) {
+  .button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); border-color: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
+  .button--secondary:hover:not(:disabled) { background: var(--panel); border-color: var(--ink); }
+}
+/* Tap highlight is off globally, so pressing must show itself. */
+.button:active:not(:disabled) { background: color-mix(in srgb, var(--accent) 72%, var(--ink)); border-color: color-mix(in srgb, var(--accent) 72%, var(--ink)); }
+.button--secondary:active:not(:disabled) { background: var(--raised); border-color: var(--ink); }
+@media (prefers-reduced-motion: no-preference) {
+  .button { transition: scale 100ms ease-out; }
+  .button:active:not(:disabled) { scale: .97; }
+}
 /* Disabled reads as a filled, inert button, not as an empty text field. */
 .button:disabled { background: var(--raised); border-color: transparent; color: var(--muted); }
 .control-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
@@ -206,7 +219,7 @@ select {
   background-size: .35rem .35rem;
   background-repeat: no-repeat;
 }
-:is(input, select):hover { border-color: var(--ink); }
+@media (hover: hover) { :is(input, select):hover { border-color: var(--ink); } }
 :is(input, select):focus-visible { outline-offset: 0; border-color: var(--accent-line); }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .checkbox { display: flex; align-items: center; gap: .75rem; min-height: var(--tap); cursor: pointer; }
@@ -344,7 +357,8 @@ details[open] > summary::after { transform: translateY(-25%) rotate(-135deg); }
   font-weight: 500;
   overflow-wrap: anywhere;
 }
-.order-picks label:hover span { border-color: var(--ink); }
+@media (hover: hover) { .order-picks label:hover span { border-color: var(--ink); } }
+.order-picks label:active span { background: var(--raised); }
 .order-picks input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--ground); }
 .order-picks input:focus-visible + span { outline: 3px solid var(--accent-line); outline-offset: 2px; }
 .order-send { width: 100%; min-height: 3.5rem; font-size: 1.125rem; }
@@ -399,9 +413,9 @@ details[open] > summary::after { transform: translateY(-25%) rotate(-135deg); }
 .duty-bar .caption { color: inherit; opacity: .9; }
 .duty-bar form { margin: 0; }
 .duty-bar .button { min-width: 7rem; border-color: #fff; background: transparent; color: #fff; }
-.duty-bar .button:hover { background: rgb(255 255 255 / .16); border-color: #fff; }
+.duty-bar .button:is(:hover, :active) { background: rgb(255 255 255 / .16); border-color: #fff; }
 .duty-bar--paused .button { background: #fff; color: #000; }
-.duty-bar--paused .button:hover { background: rgb(255 255 255 / .85); }
+.duty-bar--paused .button:is(:hover, :active) { background: rgb(255 255 255 / .85); }
 .queue-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--gap); align-items: start; }
 .queue-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; }
 .queue-card.request--accepted { --stripe: var(--accent-line); }
@@ -422,8 +436,6 @@ details[open] > summary::after { transform: translateY(-25%) rotate(-135deg); }
 .reason-picker .user-form { margin-block-start: .5rem; }
 
 /* Admin */
-.user-workspace { display: grid; align-items: start; gap: 2rem; }
-.user-workspace > * { min-width: 0; }
 .add-user { padding-block: .25rem; border-inline-start: 4px solid var(--accent-line); border-radius: var(--radius); }
 .add-user[open] { padding-block-end: 1.25rem; }
 .add-user > form { margin-block-start: .5rem; }
@@ -433,16 +445,75 @@ details[open] > summary::after { transform: translateY(-25%) rotate(-135deg); }
 @media (hover: hover) { .user-row > summary:hover { background: var(--panel); } }
 .user-row[open] { background: var(--panel); }
 .user-row[open] > summary { border-block-end: 1px solid var(--edge); }
-.user-status { display: flex; align-items: center; flex-wrap: wrap; gap: .375rem; color: var(--muted); font-weight: 400; font-size: 1rem; }
 .user-edit { display: grid; gap: 1rem; padding: 1rem .5rem 1.5rem; }
-.user-edit > h3 { font-size: 1rem; color: var(--muted); font-weight: 550; }
-.account-access { border-block-start: 1px solid var(--edge); }
-.account-access > .user-form { gap: 1.25rem; padding-block: .5rem; }
-.account-access h3 { font-size: 1rem; }
-.deactivation summary { color: var(--danger); }
-@media (min-width: 56rem) {
-  .user-workspace { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
-  .user-workspace > .add-user { position: sticky; top: 1rem; }
+
+/* Users */
+.admin-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; margin-block-end: 1.5rem; }
+.admin-head .page-head { margin: 0; }
+.user-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: var(--gap); margin: 0 0 2rem; padding: 0; list-style: none; }
+.user-stats li { display: grid; gap: .25rem; padding: .875rem 1rem; border: 1px solid var(--edge); border-radius: var(--radius-panel); background: var(--panel); color: var(--muted); font-size: .9375rem; font-weight: 550; }
+.user-stats strong { color: var(--ink); font-size: 2rem; font-weight: 350; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.user-stats .user-stats--alert { border-block-start: .25rem solid var(--ochre); }
+.user-panel { margin-block-end: 2rem; border: 1px solid var(--edge); border-radius: var(--radius-panel); background: var(--panel); overflow: hidden; }
+.user-panel--signups { border-inline-start: 4px solid var(--ochre); }
+.user-panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem 1rem; border-block-end: 1px solid var(--edge); }
+.user-panel-head h2 { font-size: 1.125rem; font-weight: 600; }
+.user-search { flex: 1 1 14rem; max-width: 20rem; margin-inline-start: auto; }
+.user-list { margin: 0; padding: 0; list-style: none; }
+.user-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "avatar who chips action";
+  align-items: center;
+  gap: .5rem 1rem;
+  padding: .75rem 1rem;
+}
+.user-item + .user-item { border-block-start: 1px solid var(--edge); }
+@media (hover: hover) { .user-item:hover { background: color-mix(in oklab, var(--raised) 50%, var(--panel)); } }
+.user-item--inactive { color: var(--muted); }
+.user-item--inactive .avatar { opacity: .5; }
+.avatar { grid-area: avatar; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--raised); color: var(--accent-line); font-weight: 650; line-height: 1; text-transform: uppercase; }
+.avatar--staff { background: var(--accent); color: var(--accent-ink); }
+.user-who { grid-area: who; display: grid; min-width: 0; overflow-wrap: anywhere; }
+.user-who .caption { font-size: .9375rem; }
+.user-chips { grid-area: chips; display: flex; flex-wrap: wrap; justify-content: end; gap: .375rem; }
+.user-open, .signup-decision { grid-area: action; }
+.signup-decision { display: flex; flex-wrap: wrap; gap: .5rem; }
+.signup-decision select { width: auto; }
+.user-empty { padding: 1rem; }
+@media (max-width: 40rem) {
+  .user-item { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "avatar who action" ". chips chips"; }
+  .user-chips { justify-content: start; }
+  .user-panel--signups .user-item { grid-template-areas: "avatar who who" ". action action"; }
+}
+
+/* Dialogs */
+.sheet { width: min(100% - 2rem, 32rem); max-height: min(100dvh - 2rem, 52rem); padding: 0; border: 1px solid var(--edge); border-radius: var(--radius-panel); background: var(--panel); color: var(--ink); box-shadow: var(--lift); }
+.sheet--small { width: min(100% - 2rem, 26rem); }
+.sheet--wide { width: min(100% - 2rem, 40rem); }
+@media (min-width: 40rem) {
+  /* Dense flow lets the PIN or location fill the slot beside the language. */
+  .sheet-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; }
+  .sheet-fields > :not(.field) { grid-column: 1 / -1; }
+}
+/* Keep scroll gestures inside the modal instead of moving the page behind it. */
+.sheet:modal { overscroll-behavior: contain; }
+.sheet::backdrop { overflow: hidden; overscroll-behavior: contain; background: rgb(0 0 0 / .5); }
+.sheet-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: .75rem; padding: .5rem .5rem .5rem 1.5rem; border-block-end: 1px solid var(--edge); background: var(--panel); }
+.sheet-head h1 { flex: 1; min-width: 0; padding-block: .625rem; font-size: 1.25rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.sheet-close svg { rotate: 45deg; }
+.sheet-body { display: grid; gap: 1.25rem; padding: 1.5rem; }
+.sheet-body.user-form, .sheet-body .user-form { justify-items: stretch; }
+.sheet-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; margin-block-start: .25rem; }
+.sheet-section { display: grid; gap: .75rem; padding-block-start: 1.25rem; border-block-start: 1px solid var(--edge); }
+.sheet-section h2 { font-size: 1rem; font-weight: 600; color: var(--muted); }
+.button--danger { justify-self: start; border-width: 1px; background: transparent; border-color: var(--danger); color: var(--danger); }
+.button--danger:is(:hover, :active):not(:disabled) { background: color-mix(in srgb, var(--danger) 10%, transparent); border-color: var(--danger); }
+.button--danger-fill, .button--danger-fill:hover:not(:disabled) { background: var(--danger); border-color: var(--danger); color: var(--paper); }
+@media (max-width: 40rem) {
+  /* Phones get a bottom sheet within thumb reach. */
+  .sheet:modal { width: 100%; max-width: 100%; margin-block-end: 0; border-end-start-radius: 0; border-end-end-radius: 0; padding-block-end: env(safe-area-inset-bottom); }
+  .sheet-actions > .button { flex: 1 1 8rem; }
 }
 
 .pivot {
@@ -502,5 +573,3 @@ details[open] > summary::after { transform: translateY(-25%) rotate(-135deg); }
 .login-alt { justify-self: center; display: inline-flex; align-items: center; min-height: var(--tap); color: var(--accent-line); font-weight: 550; }
 .account-section, .account-error { margin-block-start: 1.5rem; max-width: 26rem; }
 .account-section legend { font-weight: 600; }
-.signup-row { padding-block: .5rem; border-block-end: 1px solid var(--edge); }
-.signup-row strong { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }

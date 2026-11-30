@@ -40,7 +40,20 @@
     const lines = new Map([...basket.querySelectorAll('[data-line]')].map(line => [line.dataset.line, line]));
     const picks = new Map();
     const selectedCount = () => [...lines.values()].filter(line => !line.disabled).length;
+    // On phones the basket sits far below the tiles; offer a jump to it until it scrolls into view.
+    const jump = controls.querySelector('[data-basket-jump]');
+    let basketInView = false;
+    const showJump = () => {
+      const count = selectedCount();
+      jump.querySelector('[data-basket-count]').textContent = String(count);
+      jump.hidden = count === 0 || basketInView;
+    };
+    new IntersectionObserver(([entry]) => {
+      basketInView = entry.isIntersecting;
+      showJump();
+    }).observe(basket);
     const update = () => {
+      showJump();
       empty.hidden = selectedCount() > 0;
       send.disabled = !basket.elements.location_id || !empty.hidden;
       limit.hidden = true;
