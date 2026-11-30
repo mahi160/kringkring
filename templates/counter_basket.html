@@ -1,0 +1,47 @@
+<form id="counter-basket" method="post" action="/employee/menu#compose" class="user-form" aria-labelledby="basket-title" data-order-form hidden
+      hx-post="/employee/menu" hx-target="#order-controls" hx-select="#order-controls" hx-swap="outerHTML" hx-disabled-elt="find .order-send">
+  <h2 id="basket-title">{{ t.your_order }}</h2>
+  <p data-basket-empty class="caption">{{ t.pick_items }}</p>
+  <p data-basket-limit class="caption" role="status" hidden>{{ t.order_items_limit }}</p>
+  {% if data.locations.is_empty() %}<p>{{ t.request_no_locations }}</p>
+  {% else %}
+  <label class="field">{{ t.locations }}
+    <select name="location_id" required>
+      <option value="">{{ t.request_location_required }}</option>
+      {% for location in data.locations %}<option value="{{ location.id }}"{% if self.at(location.id) %} selected{% endif %}>{{ location.name(lang) }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endif %}
+  <div class="counter-lines">
+    {% for item in data.items %}
+    {% let id = item.entry.id %}
+    <fieldset data-line="item-{{ id }}"{% if !self.selected(id) || hidden.contains(&id) %} hidden disabled{% endif %}>
+      <legend>{{ item.entry.name(lang) }}</legend>
+      <input type="hidden" name="items" value="{{ id }}">
+      {% if !item.modifiers.is_empty() %}
+      <div class="order-picks">
+        {% for modifier in data.modifiers %}{% if item.modifiers.contains(&modifier.id) %}
+        <label><input type="checkbox" name="line_modifiers" value="{{ id }}:{{ modifier.id }}"{% if self.modifier(id, modifier.id) %} checked{% endif %}><span>{{ modifier.name(lang) }}</span></label>
+        {% endif %}{% endfor %}
+      </div>
+      {% endif %}
+    </fieldset>
+    {% endfor %}
+    {% for preset in presets %}
+    <fieldset data-line="preset-{{ preset.id }}"{% if !self.preset_selected(preset.id) || preset.hidden %} hidden disabled{% endif %}>
+      <legend>{{ preset.name }}</legend>
+      <input type="hidden" name="presets" value="{{ preset.id }}">
+    </fieldset>
+    {% endfor %}
+    <fieldset data-line="custom"{% if self.custom().is_none() %} hidden disabled{% endif %}>
+      <legend>{{ t.request_custom }}</legend>
+      <label class="field">{{ t.request_custom_label }}<input name="custom_text" maxlength="80" value="{{ self.custom().unwrap_or_default() }}" required></label>
+      <label class="counter-switch"><input type="checkbox" role="switch" name="save_preset" value="true"{% if draft.save_preset %} checked{% endif %}><span aria-hidden="true"></span>{{ t.add_preset }}</label>
+    </fieldset>
+  </div>
+  <details class="counter-note"{% if !draft.note.is_empty() %} open{% endif %}>
+    <summary>{{ t.request_note_optional }}</summary>
+    <label class="field">{{ t.request_note }}<textarea name="note" maxlength="300" rows="2">{{ draft.note }}</textarea></label>
+  </details>
+  <button type="submit" class="button order-send" disabled>{{ t.request_send }}</button>
+</form>

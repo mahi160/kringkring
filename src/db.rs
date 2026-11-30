@@ -19,6 +19,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0009_request_history.sql"),
     include_str!("../migrations/0010_push.sql"),
     include_str!("../migrations/0011_self_service.sql"),
+    include_str!("../migrations/0012_hidden_menu_items.sql"),
+    include_str!("../migrations/0013_grouped_orders.sql"),
 ];
 
 pub fn initialize(data_dir: &Path) -> Result<PathBuf, Box<dyn Error + Send + Sync>> {
@@ -40,6 +42,9 @@ pub fn initialize(data_dir: &Path) -> Result<PathBuf, Box<dyn Error + Send + Syn
     for (index, sql) in MIGRATIONS.iter().enumerate().skip(version) {
         tx.execute_batch(sql)?;
         tx.pragma_update(None, "user_version", i32::try_from(index + 1)?)?;
+    }
+    if version == 0 {
+        tx.execute_batch(include_str!("../migrations/starter_menu.sql"))?;
     }
     tx.commit()?;
     Ok(path)
@@ -66,7 +71,7 @@ mod tests {
         let journal: String = observer
             .pragma_query_value(None, "journal_mode", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 11);
+        assert_eq!(version as usize, super::MIGRATIONS.len());
         assert_eq!(journal, "wal");
 
         let data_version = || {

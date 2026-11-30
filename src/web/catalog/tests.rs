@@ -63,15 +63,7 @@ async fn catalog_seeds_edits_orders_and_archives_without_removing_records() {
 
     let menu = "/employee/menu";
     let initial = page(&app, menu, &cookie).await;
-    assert_order(
-        &initial,
-        &[
-            ">Tea</h3>",
-            ">Raw tea</h3>",
-            ">Black coffee</h3>",
-            ">Water</h3>",
-        ],
-    );
+    assert_order(&initial, &[">Tea</h3>", ">Coffee</h3>", ">Biscuits</h3>"]);
     let selected = page(&app, "/employee/menu?item_id=1", &cookie).await;
     assert_order(&selected, &[">Sugar</span>", ">Milk</span>"]);
 
@@ -97,12 +89,12 @@ async fn catalog_seeds_edits_orders_and_archives_without_removing_records() {
     }
     let with_juice = page(&app, menu, &cookie).await;
     assert_order(&with_juice, &[">Juice</h3>", ">Tea</h3>"]);
-    let selected = page(&app, "/employee/menu?item_id=5", &cookie).await;
+    let selected = page(&app, "/employee/menu?item_id=6", &cookie).await;
     assert_order(&selected, &[">Ice</span>", ">Sugar</span>"]);
     assert_order(&selected, &[">Kitchen</span>", ">Boardroom</span>"]);
 
     assert_eq!(post(&app, "/admin/catalog/menu", &cookie,
-        "id=5&name_en=NotSaved&name_bn=&sort_order=99&active=true&color=teal&icon=water&modifiers=999").await,
+        "id=6&name_en=NotSaved&name_bn=&sort_order=99&active=true&color=teal&icon=water&modifiers=999").await,
         StatusCode::UNPROCESSABLE_ENTITY);
     assert!(page(&app, menu, &cookie).await.contains(">Juice</h3>"));
     assert_eq!(
@@ -146,7 +138,7 @@ async fn catalog_seeds_edits_orders_and_archives_without_removing_records() {
         ),
         (
             "menu",
-            "id=5&name_en=Fruit+juice&name_bn=&sort_order=99&active=true&color=teal&icon=water&modifiers=3",
+            "id=6&name_en=Fruit+juice&name_bn=&sort_order=99&active=true&color=teal&icon=water&modifiers=3",
         ),
     ] {
         assert_eq!(
@@ -156,9 +148,9 @@ async fn catalog_seeds_edits_orders_and_archives_without_removing_records() {
     }
     let current = page(&app, menu, &cookie).await;
     assert!(!current.contains(">Tea</h3>"));
-    let selected = page(&app, "/employee/menu?item_id=5", &cookie).await;
+    let selected = page(&app, "/employee/menu?item_id=6", &cookie).await;
     assert!(!selected.contains(">Boardroom</span>") && !selected.contains(">Ice</span>"));
-    assert_order(&current, &[">Water</h3>", ">Fruit juice</h3>"]);
+    assert_order(&current, &[">Biscuits</h3>", ">Fruit juice</h3>"]);
     let archived = page(&app, "/admin/catalog", &cookie).await;
     assert!(archived.contains("Boardroom") && archived.contains("Deactivated"));
     assert!(

@@ -23,6 +23,7 @@ pub struct Request {
     pub id: i64,
     pub status: Status,
     pub name: String,
+    pub note: String,
     pub location: String,
     pub employee: String,
     pub modifiers: Vec<String>,
@@ -120,7 +121,7 @@ pub fn load(path: &Path, filter: &Filters, lang: Language) -> Result<History, Er
          l.name_en, l.name_bn, employee.username, r.reason_en, r.reason_bn,
          datetime(r.created_at, 'unixepoch'), datetime(r.updated_at, 'unixepoch'),
          datetime(r.accepted_at, 'unixepoch'), accepter.username,
-         datetime(r.closed_at, 'unixepoch'), closer.username
+         datetime(r.closed_at, 'unixepoch'), closer.username, r.note
          FROM requests r JOIN users employee ON employee.id = r.employee_id
          LEFT JOIN menu_items m ON m.id = r.item_id JOIN locations l ON l.id = r.location_id
          LEFT JOIN users accepter ON accepter.id = r.accepted_by LEFT JOIN users closer ON closer.id = r.closed_by
@@ -150,6 +151,7 @@ pub fn load(path: &Path, filter: &Filters, lang: Language) -> Result<History, Er
                 id: row.get(0)?,
                 status: Status::parse(&status).ok_or(rusqlite::Error::InvalidQuery)?,
                 name: localized(2, 3)?,
+                note: row.get(15)?,
                 location: localized(4, 5)?,
                 employee: row.get(6)?,
                 reason: localized(7, 8)?,
@@ -170,9 +172,8 @@ pub fn load(path: &Path, filter: &Filters, lang: Language) -> Result<History, Er
     let mut rows = rows.collect::<rusqlite::Result<Vec<_>>>()?;
     let has_next = rows.len() > PAGE_SIZE as usize;
     rows.truncate(PAGE_SIZE as usize);
-    let mut modifiers = orders::modifier_query(&tx)?;
     for request in &mut rows {
-        request.modifiers = orders::read_modifiers(&mut modifiers, request.id, lang)?;
+        (request.name, request.modifiers) = orders::hydrate(&tx, request.id, lang)?;
     }
     Ok(History {
         requests: rows,

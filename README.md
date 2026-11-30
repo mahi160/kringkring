@@ -9,7 +9,7 @@ curl -fsS http://127.0.0.1:8080/health
 
 `serve` listens over plain HTTP on `--host` (`KRINGKRING_HOST`, default `127.0.0.1`) and `--port` (`KRINGKRING_PORT`, default `8080`). It creates `kringkring.sqlite3` in the data directory, enables WAL, and applies pending migrations before listening. The default data directory is `/var/lib/kringkring`; set `KRINGKRING_DATA_DIR` to override it. Explicit flags take precedence over environment variables. `--port 0` chooses a free port, printed on startup.
 
-`/health` returns 200 when SQLite is readable and 503 otherwise. The Askama template and `/assets/htmx.min.js` are embedded; no templates or asset files are required beside the executable. htmx 2.0.11 is vendored from [the upstream distribution](https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js) with its [license](assets/htmx.LICENSE.txt).
+`/health` returns 200 when SQLite is readable and 503 otherwise. The Askama template and `/assets/htmx.min.js` are embedded; no templates or asset files are required beside the executable. htmx 2.0.11 is vendored from [the upstream distribution](https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js) with its [license](assets/htmx.LICENSE.txt). Icons in `assets/icons.svg` come from [Reicon](https://reicon.dev) 1.2.5 ([license](assets/reicon.LICENSE.txt)).
 
 ## Office HTTPS
 
@@ -37,7 +37,9 @@ After login, `/` opens the employee menu or the staff queue; `/account` offers l
 
 ## Menu and locations
 
-From the admin account page, open **Manage menu and locations**. Set smaller sort-order numbers to show entries earlier. Uncheck **Active** to hide an entry without deleting its record; check it again to restore it. Set an employee's default location under **Manage users**. Employees can order at `/employee/menu`. Add at least one active location first. For a two-tap order, give the employee a default location, then tap an item and **Send request**. Pending and accepted requests count toward the limit of three open requests per employee.
+From the admin account page, open **Manage menu and locations**. Set smaller sort-order numbers to show entries earlier. Uncheck **Active** to hide an entry without deleting its record; check it again to restore it. New installations start with Tea, Coffee, and Biscuits; upgrades keep the existing catalog. Set an employee's default location under **Manage users** and add at least one active location before taking orders.
+
+At `/employee/menu`, employees can choose up to eight items in one order, set extras for each item, and add one optional note for staff. The order shares one delivery location and one status. Pending and accepted orders count toward the limit of three, regardless of how many items they contain. Use **Custom** for a one-off item or enable **Add as a preset** before sending to keep it on your menu. Hover, long-press, or keyboard-focus an item to reveal its remove button; **Edit my menu** restores removed items without changing anyone else's menu.
 
 ## Live staff queue
 
@@ -61,7 +63,7 @@ The header language button saves a preference for the current browser. Without i
 
 ## Theme and fonts
 
-The header theme button overrides the system theme for that browser. The Inter Latin and Noto Sans Bengali WOFF2 subsets are embedded in `assets/fonts.css`, from Fontsource 5.3.0; their OFL licenses are in [`assets/fonts/`](assets/fonts/). No internet connection is needed, but the app server must be reachable.
+The header theme button overrides the system theme for that browser. The UI uses Anek Bangla, one variable family (weights 100–800) that covers both Bengali and Latin, so the two languages share weights and proportions. Its Latin and Bengali WOFF2 subsets from Fontsource 5.3.0 are embedded under `assets/fonts/` and declared in `assets/fonts.css`; the OFL license is in [`assets/fonts/anek-bangla.OFL.txt`](assets/fonts/anek-bangla.OFL.txt). No internet connection is needed, but the app server must be reachable.
 
 ## Nightly backups
 

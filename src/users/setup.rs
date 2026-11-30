@@ -58,12 +58,24 @@ pub struct Settings {
     pub employee: bool,
     pub locations: Vec<Entry>,
     pub default_location: Option<i64>,
+    pub items: Vec<Entry>,
+    pub hidden_items: Vec<i64>,
 }
 
 impl Settings {
     pub fn is_default(&self, id: &i64) -> bool {
         self.default_location == Some(*id)
     }
+
+    pub fn is_hidden(&self, id: &i64) -> bool {
+        self.hidden_items.contains(id)
+    }
+}
+
+pub(crate) fn hidden_items(db: &Connection, user: i64) -> rusqlite::Result<Vec<i64>> {
+    db.prepare("SELECT item_id FROM hidden_menu_items WHERE user_id = ?1")?
+        .query_map([user], |row| row.get(0))?
+        .collect()
 }
 
 pub fn settings(path: &Path, token: TokenHash) -> Result<Settings> {
@@ -80,6 +92,8 @@ pub fn settings(path: &Path, token: TokenHash) -> Result<Settings> {
         employee: caller.employee,
         locations: choices(&tx, Kind::Locations, false)?,
         default_location,
+        items: choices(&tx, Kind::Menu, true)?,
+        hidden_items: hidden_items(&tx, caller.id)?,
     })
 }
 
@@ -128,14 +142,66 @@ pub fn complete(path: &Path, token: TokenHash, pin: &str, location: Option<i64>)
     Ok(())
 }
 
-pub fn change_location(path: &Path, token: TokenHash, location: Option<i64>) -> Result<()> {
+fn employee_write(
+    path: &Path,
+    token: TokenHash,
+    apply: impl FnOnce(&Connection, &Caller) -> Result<()>,
+) -> Result<()> {
     let mut db = connect(path)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let caller = caller(&tx, token)?;
     if !caller.employee || caller.pending {
         return Err(Error::Forbidden);
     }
-    set_location(&tx, &caller, location)?;
+    apply(&tx, &caller)?;
     tx.commit()?;
     Ok(())
+}
+
+pub fn change_location(path: &Path, token: TokenHash, location: Option<i64>) -> Result<()> {
+    employee_write(path, token, |db, caller| set_location(db, caller, location))
+}
+
+pub(crate) fn set_item_hidden(path: &Path, token: TokenHash, id: i64, hidden: bool) -> Result<()> {
+    employee_write(path, token, |db, caller| {
+        let active: bool = db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM menu_items WHERE id = ?1 AND active = 1)",
+            [id],
+            |row| row.get(0),
+        )?;
+        if !active {
+            return Err(Error::Invalid);
+        }
+        if hidden {
+            db.execute(
+                "INSERT INTO hidden_menu_items (user_id, item_id) VALUES (?1, ?2) ON CONFLICT DO NOTHING",
+                [caller.id, id],
+            )?;
+        } else {
+            db.execute(
+                "DELETE FROM hidden_menu_items WHERE user_id = ?1 AND item_id = ?2",
+                [caller.id, id],
+            )?;
+        }
+        Ok(())
+    })
+}
+
+/// Hides every active item not in `shown`; hidden inactive items stay hidden if reactivated.
+pub fn change_menu(path: &Path, token: TokenHash, shown: &[i64]) -> Result<()> {
+    employee_write(path, token, |db, caller| {
+        db.execute(
+            "DELETE FROM hidden_menu_items WHERE user_id = ?1
+             AND item_id IN (SELECT id FROM menu_items WHERE active = 1)",
+            [caller.id],
+        )?;
+        let mut hide =
+            db.prepare("INSERT INTO hidden_menu_items (user_id, item_id) VALUES (?1, ?2)")?;
+        for item in choices(db, Kind::Menu, true)? {
+            if !shown.contains(&item.id) {
+                hide.execute([caller.id, item.id])?;
+            }
+        }
+        Ok(())
+    })
 }

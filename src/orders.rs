@@ -1,4 +1,7 @@
 mod cancellations;
+mod lines;
+
+pub(crate) use lines::hydrate;
 
 use std::path::Path;
 
@@ -32,11 +35,48 @@ impl From<rusqlite::Error> for Error {
 
 type Result<T> = std::result::Result<T, Error>;
 
+#[cfg(test)]
 pub struct Draft {
     pub item_id: Option<i64>,
     pub custom_text: Option<String>,
     pub location_id: Option<i64>,
     pub modifiers: Vec<i64>,
+}
+
+pub struct OrderDraft {
+    pub lines: Vec<LineDraft>,
+    pub location_id: Option<i64>,
+    pub note: String,
+    pub save_preset: bool,
+}
+
+#[derive(Default)]
+pub struct LineDraft {
+    pub item_id: Option<i64>,
+    pub preset_id: Option<i64>,
+    pub custom_text: Option<String>,
+    pub modifiers: Vec<i64>,
+}
+
+pub struct Preset {
+    pub id: i64,
+    pub name: String,
+    pub hidden: bool,
+}
+
+pub fn set_preset_hidden(path: &Path, token: TokenHash, id: i64, hidden: bool) -> Result<()> {
+    let mut db = connect(path)?;
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let caller = employee(&tx, token)?;
+    if tx.execute(
+        "UPDATE personal_presets SET hidden = ?1 WHERE id = ?2 AND user_id = ?3",
+        params![hidden, id, caller.id],
+    )? != 1
+    {
+        return Err(Error::Invalid);
+    }
+    tx.commit()?;
+    Ok(())
 }
 
 struct Employee {
@@ -53,16 +93,43 @@ fn employee(db: &Connection, token: TokenHash) -> Result<Employee> {
     ).optional()?.ok_or(Error::Forbidden)
 }
 
+#[cfg(test)]
 pub fn send(path: &Path, token: TokenHash, draft: &Draft) -> Result<()> {
-    let custom = draft.custom_text.as_deref().map(str::trim);
-    match (draft.item_id, custom) {
-        (Some(_), None) => {}
-        (None, Some(text))
-            if !text.is_empty()
-                && text.chars().count() <= 80
-                && !text.chars().any(char::is_control)
-                && draft.modifiers.is_empty() => {}
-        _ => return Err(Error::Invalid),
+    send_order(
+        path,
+        token,
+        &OrderDraft {
+            lines: vec![LineDraft {
+                item_id: draft.item_id,
+                preset_id: None,
+                custom_text: draft.custom_text.clone(),
+                modifiers: draft.modifiers.clone(),
+            }],
+            location_id: draft.location_id,
+            note: String::new(),
+            save_preset: false,
+        },
+    )
+}
+
+pub fn send_order(path: &Path, token: TokenHash, draft: &OrderDraft) -> Result<()> {
+    let normalized = draft.note.replace("\r\n", "\n");
+    let note = normalized.trim();
+    if draft.lines.is_empty()
+        || draft.lines.len() > 8
+        || note.chars().count() > 300
+        || normalized
+            .chars()
+            .any(|c| c.is_control() && c != '\n' && c != '\t')
+        || (draft.save_preset
+            && draft
+                .lines
+                .iter()
+                .filter(|line| line.custom_text.is_some())
+                .count()
+                != 1)
+    {
+        return Err(Error::Invalid);
     }
 
     // The open-count check and insert (including modifiers) must commit together.
@@ -91,31 +158,62 @@ pub fn send(path: &Path, token: TokenHash, draft: &Draft) -> Result<()> {
     if !active {
         return Err(Error::Location);
     }
-    if let Some(item) = draft.item_id {
-        let active: bool = tx.query_row(
-            "SELECT EXISTS (SELECT 1 FROM menu_items WHERE id = ?1 AND active = 1)",
-            [item],
+    let lines = lines::resolve(&tx, caller.id, &draft.lines)?;
+    let first = &lines[0];
+    if let Some(name) = draft
+        .lines
+        .iter()
+        .zip(&lines)
+        .find_map(|(draft_line, line)| {
+            if draft.save_preset && draft_line.custom_text.is_some() {
+                line.custom_text.as_deref()
+            } else {
+                None
+            }
+        })
+    {
+        let count: i64 = tx.query_row(
+            "SELECT count(*) FROM personal_presets WHERE user_id = ?1",
+            [caller.id],
             |row| row.get(0),
         )?;
-        if !active {
-            return Err(Error::Invalid);
+        let exists: bool = tx.query_row(
+            "SELECT EXISTS (SELECT 1 FROM personal_presets WHERE user_id = ?1 AND name = ?2)",
+            params![caller.id, name],
+            |row| row.get(0),
+        )?;
+        if count >= 100 && !exists {
+            return Err(Error::Limit);
         }
+        tx.execute(
+            "INSERT INTO personal_presets (user_id, name) VALUES (?1, ?2)
+             ON CONFLICT (user_id, name) DO UPDATE SET hidden = 0",
+            params![caller.id, name],
+        )?;
     }
     tx.execute(
-        "INSERT INTO requests (id, employee_id, item_id, custom_text, location_id)
-         VALUES ((SELECT last_id + 1 FROM request_id_sequence), ?1, ?2, ?3, ?4)",
-        params![caller.id, draft.item_id, custom, location],
+        "INSERT INTO requests (id, employee_id, item_id, custom_text, location_id, note)
+         VALUES ((SELECT last_id + 1 FROM request_id_sequence), ?1, ?2, ?3, ?4, ?5)",
+        params![caller.id, first.item_id, first.custom_text, location, note],
     )?;
     let id = tx.last_insert_rowid();
-    for modifier in &draft.modifiers {
-        let changed = tx.execute(
-            "INSERT INTO request_modifiers (request_id, modifier_id)
-             SELECT ?1, modifiers.id FROM modifiers JOIN menu_item_modifiers ON modifiers.id = modifier_id
-             WHERE item_id = ?2 AND modifiers.id = ?3 AND modifiers.active = 1 ON CONFLICT DO NOTHING",
-            params![id, draft.item_id, modifier],
+    for modifier in &first.modifiers {
+        tx.execute(
+            "INSERT INTO request_modifiers (request_id, modifier_id) VALUES (?1, ?2)",
+            params![id, modifier],
         )?;
-        if changed == 0 {
-            return Err(Error::Invalid);
+    }
+    for (position, line) in (1_i64..).zip(lines.iter().skip(1)) {
+        tx.execute(
+            "INSERT INTO request_lines (request_id, position, item_id, custom_text) VALUES (?1, ?2, ?3, ?4)",
+            params![id, position, line.item_id, line.custom_text],
+        )?;
+        let line_id = tx.last_insert_rowid();
+        for modifier in &line.modifiers {
+            tx.execute(
+                "INSERT INTO request_line_modifiers (line_id, modifier_id) VALUES (?1, ?2)",
+                params![line_id, modifier],
+            )?;
         }
     }
     crate::push::enqueue(&tx, id, crate::push::Event::New)?;
@@ -125,6 +223,7 @@ pub fn send(path: &Path, token: TokenHash, draft: &Draft) -> Result<()> {
 
 pub struct RequestCard {
     pub id: i64,
+    pub note: String,
     pub name: String,
     pub location: String,
     pub modifiers: Vec<String>,
@@ -141,6 +240,8 @@ pub struct RequestCard {
 pub struct Overview {
     pub requests: Vec<RequestCard>,
     pub default_location: Option<i64>,
+    pub hidden_items: Vec<i64>,
+    pub presets: Vec<Preset>,
 }
 
 pub const TERMINAL_GRACE_SECONDS: i64 = 5;
@@ -152,6 +253,19 @@ pub fn overview(path: &Path, token: TokenHash, lang: Language) -> Result<Overvie
     Ok(Overview {
         requests: cards(&tx, lang, Some(caller.id), None, false)?,
         default_location: caller.default_location,
+        hidden_items: crate::users::setup::hidden_items(&tx, caller.id)?,
+        presets: tx
+            .prepare(
+                "SELECT id, name, hidden FROM personal_presets WHERE user_id = ?1 ORDER BY name COLLATE NOCASE, id",
+            )?
+            .query_map([caller.id], |row| {
+                Ok(Preset {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    hidden: row.get(2)?,
+                })
+            })?
+            .collect::<rusqlite::Result<_>>()?,
     })
 }
 
@@ -218,7 +332,7 @@ fn cards(
         "SELECT requests.id, COALESCE(custom_text, menu_items.name_en), COALESCE(custom_text, menu_items.name_bn),
          locations.name_en, locations.name_bn, status, requester.username, accepter.username,
          COALESCE(accepted_by = ?2, 0), requests.created_at, requests.closed_at,
-         cancel_after_ms IS NOT NULL, reason_en, reason_bn
+         cancel_after_ms IS NOT NULL, reason_en, reason_bn, requests.note
          FROM requests LEFT JOIN menu_items ON menu_items.id = item_id
          JOIN locations ON locations.id = location_id JOIN users AS requester ON requester.id = employee_id
          LEFT JOIN users AS accepter ON accepter.id = accepted_by
@@ -237,6 +351,7 @@ fn cards(
             let status: String = row.get(5)?;
             Ok(RequestCard {
                 id: row.get(0)?,
+                note: row.get(14)?,
                 name: lang.bilingual(&name_en, &name_bn).to_owned(),
                 location: lang.bilingual(&location_en, &location_bn).to_owned(),
                 modifiers: Vec::new(),
@@ -253,11 +368,10 @@ fn cards(
             })
         },
     )?;
-    let mut links = modifier_query(db)?;
     Ok(requests
         .map(|row| {
             let mut request = row?;
-            request.modifiers = read_modifiers(&mut links, request.id, lang)?;
+            (request.name, request.modifiers) = hydrate(db, request.id, lang)?;
             Ok(request)
         })
         .collect::<rusqlite::Result<_>>()?)

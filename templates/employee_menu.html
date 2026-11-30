@@ -1,84 +1,97 @@
 {% extends "base.html" %}
 {% block title %}{{ lang.catalog().menu_title }} · {{ lang.brand() }}{% endblock %}
-{% block meta %}{% include "live_scripts.html" %}<script src="/assets/feedback.js" defer></script><script src="/assets/push.js" defer></script>{% endblock %}
+{% block meta %}{% include "live_scripts.html" %}<script src="/assets/feedback.js" defer></script><script src="/assets/push.js" defer></script><link rel="stylesheet" href="/assets/counter.css"><script src="/assets/counter.js" defer></script>{% endblock %}
 {% block nav %}{% include "account_link.html" %}{% endblock %}
 {% block extra_controls %}{% include "sound_toggle.html" %}{% endblock %}
-{% block layout %}page{% endblock %}
+{% block shell %}counter-screen{% endblock %}
+{% block layout %}page counter-page{% endblock %}
 {% block return_page %}menu{% endblock %}
 {% block content %}
 {% let t = lang.catalog() %}
-{% include "icon_bank.html" %}
-<div class="page-head">
-  <h1>{{ t.menu_title }}</h1>
-</div>
+<div class="page-head"><h1>{{ t.pantry_title }}</h1></div>
 {% include "push_prompt.html" %}
-
-<div class="order-page">
-<section id="requests" class="order-section order-requests" tabindex="-1" aria-labelledby="open-title">
-  <h2 id="open-title" class="section-label">{{ t.request_open }}</h2>
+<section id="requests" class="counter-tracker" tabindex="-1" aria-labelledby="open-title">
+  <h2 id="open-title">{{ t.request_open }}</h2>
   <div hx-ext="sse" sse-connect="/employee/events" sse-close="closed">
     <div sse-swap="cards" data-sound-feed="employee" aria-live="polite">{{ cards|safe }}</div>
   </div>
 </section>
 
-<div id="order-controls">
-<section class="order-section order-menu" aria-labelledby="menu-title">
-  <h2 id="menu-title" class="section-label">{{ t.menu_preview }}</h2>
-  <div class="menu-preview order-grid">
-    {% for item in data.items %}
-    <a class="tile tile--{{ item.color }}" href="/employee/menu?item_id={{ item.entry.id }}#compose"{% if self.selected(item.entry.id) %} aria-current="true"{% endif %}>
-      <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-{{ item.icon }}"/></svg>
-      <h3>{{ item.entry.name(lang) }}</h3>
-    </a>
-    {% endfor %}
-    <a class="tile tile--slate" href="/employee/menu?custom=true#compose"{% if let Some(draft) = composer %}{% if draft.item_id.is_none() %} aria-current="true"{% endif %}{% endif %}>
-      <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-      <h3>{{ t.request_custom }}</h3>
-    </a>
-  </div>
-</section>
-
-<div id="compose" class="order-section order-compose" tabindex="-1">
-  {% if let Some(message) = error %}<p class="admin-error" role="alert">{{ message }}</p>{% endif %}
-  {% if let Some(draft) = composer %}
-  <section class="card order-composer" aria-labelledby="compose-title">
-    <h2 id="compose-title">{{ draft.title }}</h2>
-    <form method="post" action="/employee/menu#compose" class="user-form" aria-labelledby="compose-title" data-order-form
-          hx-post="/employee/menu" hx-target="#order-controls" hx-select="#order-controls" hx-swap="outerHTML"
-          hx-disabled-elt="find .order-send">
-      {% if let Some(item_id) = draft.item_id %}
-      <input type="hidden" name="item_id" value="{{ item_id }}">
-      {% else %}
-      <div class="field">
-        <label for="custom-text">{{ t.request_custom_label }}</label>
-        <input id="custom-text" name="custom_text" maxlength="80" value="{{ draft.custom_text }}" required>
+<div id="order-controls" class="counter-workspace">
+  <section class="counter-menu" aria-label="{{ t.menu_preview }}" data-menu-error="{{ t.menu_save_error }}">
+    <div class="counter-grid order-grid">
+      {% for item in data.items %}
+      {% let id = item.entry.id %}
+      {% let concealed = hidden.contains(&id) %}
+      <div class="counter-tile" data-tile="item-{{ id }}"{% if concealed %} hidden{% endif %}>
+        <a class="tile" data-pick="item-{{ id }}" data-link="/employee/menu?item_id={{ id }}#compose"{% if !concealed %} href="/employee/menu?item_id={{ id }}#compose"{% endif %}{% if self.selected(id) %} aria-current="true"{% endif %}>
+          <svg viewBox="0 0 24 24" width="34" height="34" fill="none" aria-hidden="true"><use href="/assets/icons.svg#{{ item.icon }}"/></svg>
+          <h3>{{ item.entry.name(lang) }}</h3>
+        </a>
+        <button class="counter-remove" type="button" data-hide="item-{{ id }}" aria-label="{{ t.remove_menu_item }}: {{ item.entry.name(lang) }}" title="{{ t.remove_menu_item }}" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="/assets/icons.svg#remove"/></svg></button>
       </div>
-      {% endif %}
-      {% if !draft.allowed_modifiers.is_empty() %}
-      <fieldset class="order-picks">
-        <legend>{{ t.modifiers }}</legend>
-        {% for modifier in data.modifiers %}
-        {% if draft.allowed_modifiers.contains(&modifier.id) %}
-        <label><input type="checkbox" name="modifiers" value="{{ modifier.id }}"{% if draft.modifiers.contains(&modifier.id) %} checked{% endif %}><span>{{ modifier.name(lang) }}</span></label>
-        {% endif %}
-        {% endfor %}
-      </fieldset>
-      {% endif %}
-      {% if data.locations.is_empty() %}
-      <p>{{ t.request_no_locations }}</p>
-      {% else %}
-      <fieldset class="order-picks">
-        <legend>{{ t.locations }}</legend>
-        {% for location in data.locations %}
-        <label><input type="radio" name="location_id" value="{{ location.id }}" required{% if draft.at(location.id) %} checked{% endif %}><span>{{ location.name(lang) }}</span></label>
-        {% endfor %}
-      </fieldset>
-      {% endif %}
-      <button class="button order-send" type="submit"{% if data.locations.is_empty() %} disabled{% endif %}>{{ t.request_send }}</button>
-    </form>
+      {% endfor %}
+      {% for preset in presets %}
+      <div class="counter-tile" data-tile="preset-{{ preset.id }}"{% if preset.hidden %} hidden{% endif %}>
+        <a class="tile" data-pick="preset-{{ preset.id }}" data-link="/employee/menu?preset_id={{ preset.id }}#compose"{% if !preset.hidden %} href="/employee/menu?preset_id={{ preset.id }}#compose"{% endif %}>
+          <svg viewBox="0 0 24 24" width="34" height="34" fill="none" aria-hidden="true"><use href="/assets/icons.svg#tea"/></svg>
+          <h3>{{ preset.name }}</h3>
+        </a>
+        <button class="counter-remove" type="button" data-hide="preset-{{ preset.id }}" aria-label="{{ t.remove_menu_item }}: {{ preset.name }}" title="{{ t.remove_menu_item }}" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="/assets/icons.svg#remove"/></svg></button>
+      </div>
+      {% endfor %}
+      <a class="tile counter-custom" data-pick="custom" href="/employee/menu?custom=true#compose"{% if self.custom().is_some() %} aria-current="true"{% endif %}>
+        <svg viewBox="0 0 24 24" width="34" height="34" fill="none" aria-hidden="true"><use href="/assets/icons.svg#plus"/></svg>
+        <h3>{{ t.request_custom }}</h3>
+      </a>
+    </div>
+    <details class="counter-edit" hidden>
+      <summary>{{ t.edit_menu }}</summary>
+      <div class="counter-edit-items">
+        {% for item in data.items %}<label><input type="checkbox" data-visibility="item-{{ item.entry.id }}"{% if !hidden.contains(&item.entry.id) %} checked{% endif %}>{{ item.entry.name(lang) }}</label>{% endfor %}
+        {% for preset in presets %}<label><input type="checkbox" data-visibility="preset-{{ preset.id }}"{% if !preset.hidden %} checked{% endif %}>{{ preset.name }}</label>{% endfor %}
+      </div>
+    </details>
+    <p class="counter-menu-error" data-menu-status role="status"></p>
   </section>
-  {% endif %}
-</div>
-</div>
+
+  <div id="compose" class="counter-ticket" tabindex="-1">
+    {% if let Some(message) = error %}<p class="admin-error" role="alert">{{ message }}</p>{% endif %}
+    {% include "counter_basket.html" %}
+    {% if let Some(draft) = composer %}
+    <section class="counter-single">
+      <h2 id="compose-title">{{ draft.title }}</h2>
+      <form method="post" action="/employee/menu#compose" class="user-form" aria-labelledby="compose-title" data-order-form>
+        {% if let Some(item_id) = draft.item_id %}<input type="hidden" name="item_id" value="{{ item_id }}">
+        {% else if let Some(preset_id) = draft.preset_id %}<input type="hidden" name="preset_id" value="{{ preset_id }}">
+        {% else %}
+        <div class="field"><label for="custom-text">{{ t.request_custom_label }}</label><input id="custom-text" name="custom_text" maxlength="80" value="{{ draft.custom_text }}" required></div>
+        <label class="counter-checkbox"><input type="checkbox" name="save_preset" value="true"{% if self.draft.save_preset %} checked{% endif %}>{{ t.add_preset }}</label>
+        {% endif %}
+        {% if !draft.allowed_modifiers.is_empty() %}
+        <fieldset class="order-picks">
+          <legend>{{ t.modifiers }}</legend>
+          {% for modifier in data.modifiers %}{% if draft.allowed_modifiers.contains(&modifier.id) %}
+          <label><input type="checkbox" name="modifiers" value="{{ modifier.id }}"{% if draft.modifiers.contains(&modifier.id) %} checked{% endif %}><span>{{ modifier.name(lang) }}</span></label>
+          {% endif %}{% endfor %}
+        </fieldset>
+        {% endif %}
+        {% if data.locations.is_empty() %}<p>{{ t.request_no_locations }}</p>
+        {% else %}
+        <fieldset class="order-picks">
+          <legend>{{ t.locations }}</legend>
+          {% for location in data.locations %}
+          <label><input type="radio" name="location_id" value="{{ location.id }}" required{% if draft.at(location.id) %} checked{% endif %}><span>{{ location.name(lang) }}</span></label>
+          {% endfor %}
+        </fieldset>
+        {% endif %}
+        <details class="counter-note"{% if !self.draft.note.is_empty() %} open{% endif %}>
+          <summary>{{ t.request_note_optional }}</summary><label class="field">{{ t.request_note }}<textarea name="note" rows="2" maxlength="300">{{ self.draft.note }}</textarea></label>
+        </details>
+        <button class="button order-send" type="submit"{% if data.locations.is_empty() %} disabled{% endif %}>{{ t.request_send }}</button>
+      </form>
+    </section>
+    {% endif %}
+  </div>
 </div>
 {% endblock %}

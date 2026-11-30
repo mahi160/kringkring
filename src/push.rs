@@ -230,7 +230,7 @@ struct RequestText {
 }
 
 fn render(db: &Connection, request: i64, event: Event) -> rusqlite::Result<Vec<Delivery>> {
-    let Some(text) = db
+    let Some(mut text) = db
         .query_row(
             "SELECT COALESCE(custom_text, menu_items.name_en), COALESCE(custom_text, menu_items.name_bn),
              locations.name_en, locations.name_bn, requester.username, accepter.username,
@@ -258,6 +258,10 @@ fn render(db: &Connection, request: i64, event: Event) -> rusqlite::Result<Vec<D
     else {
         return Ok(Vec::new());
     };
+    let (name_en, extras_en) = crate::orders::hydrate(db, request, Language::En)?;
+    let (name_bn, extras_bn) = crate::orders::hydrate(db, request, Language::Bn)?;
+    text.name_en = name_en;
+    text.name_bn = name_bn;
     // Staff pushes go to on-duty staff only: signed in (has a session) and not paused.
     let mut statement = db.prepare(
         "SELECT endpoint, p256dh, auth, language = 'en' FROM push_subscriptions
@@ -266,7 +270,6 @@ fn render(db: &Connection, request: i64, event: Event) -> rusqlite::Result<Vec<D
              THEN users.role = 'staff' AND users.staff_paused = 0
              ELSE users.id = (SELECT employee_id FROM requests WHERE id = ?1) END",
     )?;
-    let mut modifiers = crate::orders::modifier_query(db)?;
     let recipients = statement
         .query_map(params![request, event.for_staff()], |row| {
             let lang = if row.get(3)? {
@@ -280,12 +283,15 @@ fn render(db: &Connection, request: i64, event: Event) -> rusqlite::Result<Vec<D
     recipients
         .into_iter()
         .map(|(endpoint, p256dh, auth, lang)| {
-            let extras = crate::orders::read_modifiers(&mut modifiers, request, lang)?;
+            let extras = match lang {
+                Language::En => &extras_en,
+                Language::Bn => &extras_bn,
+            };
             Ok(Delivery {
                 endpoint,
                 p256dh,
                 auth,
-                payload: payload(&text, &extras, request, event, lang),
+                payload: payload(&text, extras, request, event, lang),
             })
         })
         .collect()

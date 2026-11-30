@@ -6,7 +6,6 @@
 {% block return_page %}catalog{% endblock %}
 {% block content %}
 {% let t = lang.catalog() %}
-{% include "icon_bank.html" %}
 <div class="page-head">
   <h1>{{ t.catalog_title }}</h1>
   <p class="caption">{{ t.catalog_intro }}</p>
@@ -34,7 +33,7 @@
     {% for item in data.items %}
     <details class="user-row">
       <summary id="menu-{{ item.entry.id }}">
-        <svg class="catalog-item-icon tile--{{ item.color }}" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><use href="#icon-{{ item.icon }}"/></svg>
+        <svg class="catalog-item-icon tile--{{ item.color }}" viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden="true"><use href="/assets/icons.svg#{{ item.icon }}"/></svg>
         {{ item.entry.name(lang) }}
         {% if !item.entry.fields.active %}<span class="chip">{{ t.user_inactive }}</span>{% endif %}
       </summary>

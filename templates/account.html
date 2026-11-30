@@ -4,47 +4,58 @@
 {% block return_page %}account{% endblock %}
 {% block content %}
 {% let t = lang.catalog() %}
-{% include "icon_bank.html" %}
 <div class="page-head">
   <h1>{{ t.signed_in }}</h1>
 </div>
 <nav class="start-grid" aria-label="{{ t.account }}">
   {% if settings.employee %}
   <a class="tile tile--blue tile--wide" href="/employee/menu">
-    <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-tea"/></svg>
+    <svg viewBox="0 0 24 24" width="40" height="40" fill="none" aria-hidden="true"><use href="/assets/icons.svg#tea"/></svg>
     <span>{{ t.menu_title }}</span>
   </a>
   {% else %}
   <a class="tile tile--blue tile--wide" href="/staff">
-    <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-queue"/></svg>
+    <svg viewBox="0 0 24 24" width="40" height="40" fill="none" aria-hidden="true"><use href="/assets/icons.svg#queue"/></svg>
     <span>{{ t.staff_queue }}</span>
   </a>
   {% endif %}
   {% if is_admin %}
   <a class="tile tile--violet" href="/admin/users">
-    <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-people"/></svg>
+    <svg viewBox="0 0 24 24" width="40" height="40" fill="none" aria-hidden="true"><use href="/assets/icons.svg#people"/></svg>
     <span>{{ t.manage_users }}</span>
   </a>
   <a class="tile tile--teal" href="/admin/catalog">
-    <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-sliders"/></svg>
+    <svg viewBox="0 0 24 24" width="40" height="40" fill="none" aria-hidden="true"><use href="/assets/icons.svg#sliders"/></svg>
     <span>{{ t.manage_catalog }}</span>
   </a>
   <a class="tile tile--ochre" href="/admin/history">
-    <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-clock"/></svg>
+    <svg viewBox="0 0 24 24" width="40" height="40" fill="none" aria-hidden="true"><use href="/assets/icons.svg#clock"/></svg>
     <span>{{ t.admin_history }}</span>
   </a>
   <a class="tile tile--green" href="/admin/status">
-    <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-pulse"/></svg>
+    <svg viewBox="0 0 24 24" width="40" height="40" fill="none" aria-hidden="true"><use href="/assets/icons.svg#pulse"/></svg>
     <span>{{ t.admin_status }}</span>
   </a>
   {% endif %}
 </nav>
 {% if settings.employee %}
-<form class="card user-form account-location" action="/account/location" method="post">
-  {% if let Some(error) = error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if let Some(error) = error %}<p class="error account-error" role="alert">{{ error }}</p>{% endif %}
+<form class="card user-form account-section" action="/account/location" method="post">
   {% include "location_select.html" %}
   <button class="button button--secondary" type="submit">{{ t.save_changes }}</button>
 </form>
+{% if !settings.items.is_empty() %}
+<form class="card user-form account-section" action="/account/menu" method="post">
+  <fieldset>
+    <legend>{{ t.my_menu }}</legend>
+    <p class="caption">{{ t.my_menu_note }}</p>
+    {% for item in settings.items %}
+    <label class="checkbox"><input type="checkbox" name="shown" value="{{ item.id }}"{% if !settings.is_hidden(item.id) %} checked{% endif %}> {{ item.name(lang) }}</label>
+    {% endfor %}
+  </fieldset>
+  <button class="button button--secondary" type="submit">{{ t.save_changes }}</button>
+</form>
+{% endif %}
 {% endif %}
 <form class="sign-out" action="/logout" method="post">
   <button class="button button--secondary" type="submit">{{ t.sign_out }}</button>

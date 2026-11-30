@@ -175,13 +175,13 @@ async fn live_queue_first_accept_wins_and_reconnect_reads_current_state() {
             &restarted,
             "/employee/menu",
             &employee,
-            "item_id=2&location_id=1"
+            "item_id=5&location_id=1"
         )
         .await
         .status(),
         StatusCode::SEE_OTHER
     );
-    assert!(next(&mut connected).await.contains("Raw tea"));
+    assert!(next(&mut connected).await.contains("Biscuits"));
     assert_eq!(
         post(
             &restarted,

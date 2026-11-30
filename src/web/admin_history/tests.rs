@@ -87,7 +87,7 @@ async fn admin_can_filter_history_and_see_live_staff_presence() {
     }
     let history = text(call(&app, Method::GET, "/admin/history", &admin, "").await).await;
     assert!(history.find(">Raw tea</strong>").unwrap() < history.find(">Tea</strong>").unwrap());
-    assert!(!history.contains("Black coffee"));
+    assert!(!history.contains(">Coffee</strong>"));
     let filter = format!("/admin/history?status=rejected&user=1&from={date}&to={date}");
     let page = text(call(&app, Method::GET, &filter, &admin, "").await).await;
     for field in ["Sold out", "Sugar", "Closed by", "Rina", "Kitchen"] {

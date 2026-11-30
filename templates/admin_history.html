@@ -59,6 +59,7 @@
       {% if let Some(time) = request.closed %}<div><dt>{{ t.history_closed }}</dt><dd>{{ time }}</dd></div>{% endif %}
       {% if let Some(actor) = request.closed_by %}<div><dt>{{ t.history_closed_by }}</dt><dd>{{ actor }}</dd></div>{% endif %}
       {% if !request.modifiers.is_empty() %}<div><dt>{{ t.modifiers }}</dt><dd><ul class="control-row chips">{% for modifier in request.modifiers %}<li class="chip">{{ modifier }}</li>{% endfor %}</ul></dd></div>{% endif %}
+      {% if !request.note.is_empty() %}<div><dt>{{ t.request_note }}</dt><dd class="request-note">{{ request.note }}</dd></div>{% endif %}
       {% if !request.reason.is_empty() %}<div><dt>{{ t.history_reason }}</dt><dd>{{ request.reason }}</dd></div>{% endif %}
     </dl>
   </details>

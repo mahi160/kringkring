@@ -33,6 +33,7 @@
       <p class="caption">{{ request.location }}</p>
       {% if let Some(accepter) = request.accepted_by %}<p class="caption">{{ t.queue_accepted_by }} {{ accepter }}</p>{% endif %}
       {% endif %}
+      {% if !request.note.is_empty() %}<p class="request-note"><strong>{{ t.request_note }}:</strong> {{ request.note }}</p>{% endif %}
       {% if !request.reason.is_empty() %}<p class="request-reason">{{ request.reason }}</p>{% endif %}
       {% if !request.modifiers.is_empty() %}
       <ul class="control-row chips request-modifiers" aria-label="{{ t.modifiers }}">
@@ -52,6 +53,13 @@
       <span class="queue-timer caption" role="timer" aria-live="off" data-created="{{ request.created_at }}"{% if let Some(closed) = request.closed_at %} data-closed="{{ closed }}"{% endif %}></span>
       {% endif %}
     </div>
+    {% if !staff && !request.undo_pending && (pending || accepted || request.status == kringkring::request::Status::Done) %}
+    <ol class="request-progress" aria-label="{{ t.request_status }}">
+      <li class="is-reached"{% if pending %} aria-current="step"{% endif %}>{{ t.request_requested }}</li>
+      <li{% if !pending %} class="is-reached"{% endif %}{% if accepted %} aria-current="step"{% endif %}>{{ t.request_accepted }}</li>
+      <li{% if terminal %} class="is-reached" aria-current="step"{% endif %}>{{ t.delivered }}</li>
+    </ol>
+    {% endif %}
     {% if staff && (pending || accepted) && !request.undo_pending %}
     <form method="post" action="/staff/requests/{{ request.id }}" class="control-row queue-actions" aria-label="{{ t.actions }}: {{ request.name }} · {{ request.location }}">
       {% if pending %}

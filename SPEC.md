@@ -19,7 +19,7 @@ Display the brand as **ক্রিং ক্রিং** in every language. Keep
 - Live updates while the app is open: Server-Sent Events.
 - Background delivery when the app is closed: Web Push through APNs (iOS) and FCM (Android).
 - Static musl builds for amd64 and arm64. All assets (CSS, JS, icons, fonts, sounds) are embedded in the binary.
-- Fonts are subsetted and embedded so the app works offline: Inter (Latin) and Noto Sans Bengali.
+- Fonts are subsetted and embedded so the app works offline: Anek Bangla, one variable family for both Bengali and Latin.
 - The UI is built with the `frontend-design` skill.
 
 ## 3. Roles and auth
@@ -103,7 +103,7 @@ pending ──accept──▶ accepted ──done──▶ done
 
 ### Global header
 
-- Language toggle (বাং/EN) and theme toggle (☾/☀), both saved per device. The theme defaults to the system setting.
+- Language toggle (বাং/EN) and theme picker (colour palette and system/light/dark mode) on every page, both saved per device. The mode defaults to the system setting.
 
 ### Push nag
 

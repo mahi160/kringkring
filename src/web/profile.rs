@@ -5,7 +5,10 @@ use std::path::{Path, PathBuf};
 use askama::Template;
 use axum::{
     Extension, Form, Router,
-    extract::{State, rejection::FormRejection},
+    extract::{
+        RawForm, State,
+        rejection::{FormRejection, RawFormRejection},
+    },
     http::StatusCode,
     middleware,
     response::{IntoResponse, Redirect, Response},
@@ -58,6 +61,12 @@ struct LocationForm {
 }
 
 #[derive(Deserialize)]
+struct MenuForm {
+    #[serde(default)]
+    shown: Vec<i64>,
+}
+
+#[derive(Deserialize)]
 struct SetupForm {
     pin: String,
     confirm: String,
@@ -81,6 +90,7 @@ pub(super) fn routes(db: &Path) -> Router<PathBuf> {
         .route_layer(middleware::from_fn(same_origin));
     let account_write = Router::new()
         .route("/account/location", post(change_location))
+        .route("/account/menu", post(change_menu))
         .route_layer(middleware::from_fn(same_origin));
     Router::new()
         .route("/signup", get(signup_page))
@@ -158,6 +168,42 @@ async fn change_location(
     })
     .await
     .unwrap_or(Err(Error::Internal));
+    let Err(error) = outcome else {
+        return Redirect::to("/account").into_response();
+    };
+    let (status, error) = message(lang, error);
+    match load(db, token).await {
+        Ok(settings) => page(
+            status,
+            AccountPage {
+                lang,
+                is_admin,
+                settings,
+                error: Some(error),
+            },
+        ),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+async fn change_menu(
+    State(db): State<PathBuf>,
+    Extension(token): Extension<TokenHash>,
+    Extension(is_admin): Extension<bool>,
+    Locale(lang): Locale,
+    form: Result<RawForm, RawFormRejection>,
+) -> Response {
+    let Some(form) = form
+        .ok()
+        .and_then(|RawForm(bytes)| serde_html_form::from_bytes::<MenuForm>(&bytes).ok())
+    else {
+        return StatusCode::UNPROCESSABLE_ENTITY.into_response();
+    };
+    let write_db = db.clone();
+    let outcome =
+        tokio::task::spawn_blocking(move || setup::change_menu(&write_db, token, &form.shown))
+            .await
+            .unwrap_or(Err(Error::Internal));
     let Err(error) = outcome else {
         return Redirect::to("/account").into_response();
     };

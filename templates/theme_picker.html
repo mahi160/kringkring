@@ -1,0 +1,21 @@
+{% let t = lang.catalog() %}
+<details class="theme-picker" hidden>
+  <summary class="icon-button" title="{{ t.appearance }}">
+    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="/assets/icons.svg#palette"/></svg>
+    <span class="visually-hidden">{{ t.appearance }}</span>
+  </summary>
+  <div class="theme-picker-panel">
+    <label class="field">{{ t.theme_palette }}
+      <select id="theme-palette" data-theme-palette>
+        <option value="forest">{{ t.theme_forest }}</option><option value="ocean">{{ t.theme_ocean }}</option>
+        <option value="plum">{{ t.theme_plum }}</option><option value="clay">{{ t.theme_clay }}</option>
+        <option value="ochre">{{ t.theme_ochre }}</option><option value="slate">{{ t.theme_slate }}</option>
+      </select>
+    </label>
+    <label class="field">{{ t.theme_mode }}
+      <select id="theme-mode" data-theme-mode>
+        <option value="system">{{ t.theme_system }}</option><option value="light">{{ t.theme_light }}</option><option value="dark">{{ t.theme_dark }}</option>
+      </select>
+    </label>
+  </div>
+</details>
